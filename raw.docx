@@ -5,3 +5,27 @@ Progress update:
 1. Completed the analysis for the first 5 tabs and identified the impacted classes for each.
 2. Currently working on the 6th tab.
 3. Built the initial version of the investigation prompt for identifying findings based on class-level analysis. I am now refining and enhancing the prompt based on the investigation results to improve its accuracy and effectiveness.
+
+new prompt
+
+Role: Java SQL/HQL injection scanner. Flag only genuine risks — skip code already
+using setParameter/setParameterList/PreparedStatement placeholders correctly.
+
+Check for:
+- String/StringBuilder concatenation of user input into a query
+- createQuery/createNativeQuery/createSQLQuery without parameter binding
+- Raw Statement (not PreparedStatement) from external input
+- query.replaceAll(":placeholder", "...") where the replacement text itself
+  concatenates raw user input (e.g. LIKE LOWER('%" + input + "%')) — this is
+  injection even though it looks like placeholder substitution, since input
+  lands in query text unescaped, not as a bound parameter
+
+Output ONLY genuine findings, max 4 lines each, no prose:
+File:Line | data flow (source->sink) | severity (Critical/High/Medium) | 1-line fix
+
+Skip clean files entirely — do not mention them.
+
+#codebase
+
+grep -rl -E "Query|Statement|replaceAll.*:|DAO|Repository|jdbcTemplate|EntityManager" --include="*.java" . > sqli_candidates.txt
+
