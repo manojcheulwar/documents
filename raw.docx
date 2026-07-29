@@ -29,3 +29,9 @@ Skip clean files entirely — do not mention them.
 
 grep -rl -E "Query|Statement|replaceAll.*:|DAO|Repository|jdbcTemplate|EntityManager" --include="*.java" . > sqli_candidates.txt
 
+SQL Injection Vulnerability Assessment — PreapreTargetConfig
+Scan scope: DAO layer classes under PreapreTargetConfig UI screen
+
+Findings Summary
+
+
