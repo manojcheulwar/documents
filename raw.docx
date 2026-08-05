@@ -34,4 +34,7 @@ Scan scope: DAO layer classes under PreapreTargetConfig UI screen
 
 Findings Summary
 
+xss 
+
+This is useually cross site scripting where you can write a code in free text box and it will save on db and execute the harmful commands in the backgrounds. These kind of issue are everywhere in the application so how to avoids such issue. Give solution and plan to remediate  such multiple issue in traditional JavaScript  jsp , servlet based application.
 
