@@ -1,0 +1,22 @@
+Here's a well-structured prompt you can reuse (with an AI assistant, in a Jira ticket, or handed to a teammate) to get this exact solution reproduced cleanly:
+
+---
+
+**Prompt:**
+
+> I have a Java web application built with JSP and Servlets (no Spring, deployed on Azure App Service). Multiple JSP pages have reflected/input-based Cross-Site Scripting (XSS) vulnerabilities flagged by a security scanner, across many form fields and request parameters. I need a solution that:
+>
+> 1. Fixes the XSS issue **globally**, using a single `javax.servlet.Filter`, without editing each individual JSP field or servlet.
+> 2. Wraps `HttpServletRequest` to sanitize `getParameter()`, `getParameterValues()`, `getHeader()`, and `getQueryString()` — stripping `<script>`, event handlers (`onload`, `onerror`, `onclick`, etc.), `javascript:`/`vbscript:` URIs, and HTML-encoding leftover angle brackets/quotes.
+> 3. Adds standard security response headers (CSP, X-Frame-Options, X-Content-Type-Options, X-XSS-Protection, HSTS, Referrer-Policy) in the same filter.
+> 4. Detects when sanitization actually altered the input, and surfaces a one-time warning message to the end user as a JavaScript `alert()` on the resulting JSP page — using a session attribute (to survive Post-Redirect-Get) and a single shared JSP include file, so it's added once to the common header/footer rather than every page.
+> 5. Notes the limitations clearly: this covers **input** sanitization, not JSP pages that render request parameters directly via scriptlets or `${param.x}` (reflected output) — call out that those need `<c:out>` or explicit encoding and can't be fully fixed at the filter layer.
+>
+> Provide complete, ready-to-deploy code for: the request wrapper class, the filter class (with `web.xml` and `@WebFilter` registration options), and the JSP include fragment — with inline comments explaining key decisions (e.g., why session over request attribute, why headers are set before `chain.doFilter`).
+
+---
+
+A few tips for reusing this well:
+- Swap in your actual scanner name (Checkmarx, Fortify, Veracode, etc.) if you want pattern lists tuned to its specific findings.
+- If you later want the toast/banner version instead of `alert()`, add that as an explicit ask — the current prompt intentionally scopes to what we built.
+- Keep point 5 in future prompts like this — it's what stops you from getting a false sense of "fully fixed" when reflected-output XSS still needs JSP-level touches.
