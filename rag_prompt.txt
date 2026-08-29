@@ -1,0 +1,1515 @@
+  You are a Senior Python Architect, Search Engineer, Generative AI Engineer, Enterprise Application Architect, and Product Engineer.
+Build a complete, production-ready Multi-Vendor Document Intelligence and Question Answering Product optimized for:
+•	very low hallucination
+•	high factual accuracy
+•	low infrastructure cost
+•	low compute usage
+•	explainable
+•	answers
+•	source citations
+•	support for multiple vendors and products
+•	automatic periodic document refresh
+•	deterministic calculations where possible
+Do NOT build a traditional vector-database RAG system.
+Do NOT use embeddings, pgvector, Pinecone, FAISS, Elasticsearch, GraphRAG, knowledge graphs, Kafka, Kubernetes, or GPU infrastructure unless explicitly required later.
+The initial product must run comfortably on a normal laptop or a small server.
+Use the following core technology stack:
+•	Python 3.12+
+•	FastAPI
+•	SQLAlchemy
+•	SQLite initially
+•	PostgreSQL-compatible architecture
+•	BM25 using rank-bm25 or an equivalent lightweight implementation
+•	PyMuPDF for PDF parsing
+•	python-docx for DOCX
+•	APScheduler for periodic document refresh
+•	Streamlit for UI
+•	Pydantic
+•	pytest
+•	Docker / Docker Compose
+•	structured logging
+•	configurable LLM provider
+•	OpenAI-compatible API abstraction
+•	optional Ollama/local LLM support
+The primary architecture should be:
+Vendor Documents
+       ↓
+Periodic Document Scanner
+       ↓
+Change Detection
+       ↓
+New / Modified / Deleted / Unchanged
+       ↓
+Document Parsing
+       ↓
+Structure-Aware Chunking
+       ↓
+Metadata Extraction
+       ↓
+SQLite/PostgreSQL
+       ↓
+BM25 Search Index
+       ↓
+User Question
+       ↓
+Query Understanding
+       ↓
+Vendor/Product Filtering
+       ↓
+Optional Lightweight Query Expansion
+       ↓
+BM25 Retrieval
+       ↓
+Top Relevant Evidence
+       ↓
+Relevance Validation
+       ↓
+Grounded LLM
+       ↓
+Citation Validation
+       ↓
+Answer + Sources
+For SLA, policy, threshold, percentage, formula, service-credit, or similar numerical questions, use a second deterministic path:
+User Question
+       ↓
+Intent Detection
+       ↓
+Structured Rule Lookup
+       ↓
+Python Calculation
+       ↓
+Source Verification
+       ↓
+LLM only for explanation
+       ↓
+Answer + Citation
+The LLM must never be used to calculate contractual or SLA values when deterministic Python logic can do the calculation.
+==================================================
+1.	PRODUCT OBJECTIVE
+Build a reusable enterprise product where organizations can maintain documents from multiple vendors and ask natural-language questions about those documents.
+Example vendors:
+•	Microsoft
+•	AWS
+•	Google Cloud
+•	Oracle
+•	IBM
+•	SAP
+•	Salesforce
+•	ServiceNow
+•	VMware
+•	any future vendor
+Do NOT hard-code these vendors.
+The product must allow vendors and products to be dynamically added.
+Examples of questions:
+What is Microsoft Azure's uptime SLA?
+
+What service credit applies if Azure uptime drops to 99.5%?
+
+What does AWS provide if EC2 availability falls below 99.9%?
+
+Compare AWS EC2 and Microsoft Azure VM SLA credits.
+
+What exceptions apply to Oracle Database SLA?
+
+What was Microsoft's SLA in January 2026?
+
+Which vendor provides the better service credit below 99% uptime?
+Every answer must be based only on the documents available to the system.
+If sufficient information cannot be found, the product must explicitly refuse to fabricate an answer.
+================================================== 2. MULTI-VENDOR DATA MODEL
+Use the following hierarchy:
+Vendor
+   ↓
+Product
+   ↓
+Document
+   ↓
+Document Version
+   ↓
+Section
+   ↓
+Chunk
+Every searchable chunk must preserve:
+vendor_id
+vendor_name
+
+product_id
+product_name
+
+document_id
+document_name
+document_type
+
+document_version
+effective_date
+
+page_number
+section
+subsection
+heading
+
+chunk_id
+chunk_text
+
+source_path
+
+file_hash
+content_hash
+
+created_at
+updated_at
+Vendor and product metadata must never be lost during parsing, storage, search, or answer generation.
+================================================== 3. DOCUMENT ORGANIZATION
+Support directory-based ingestion such as:
+documents/
+
+    microsoft/
+        azure/
+            SLA.pdf
+            SupportPolicy.docx
+
+        office365/
+            SLA.pdf
+
+    aws/
+        ec2/
+            SLA.pdf
+
+        s3/
+            SLA.pdf
+
+    oracle/
+        database/
+            DatabaseSLA.docx
+Automatically infer:
+vendor_name
+product_name
+from directory hierarchy whenever possible.
+Also allow users to manually provide metadata when uploading files.
+Example:
+{
+  "vendor_name": "Microsoft",
+  "product_name": "Azure",
+  "document_type": "SLA"
+}
+================================================== 4. SUPPORTED DOCUMENT TYPES
+Initially support:
+•	PDF
+•	DOCX
+•	TXT
+•	Markdown
+Create a parser abstraction so these can be added later:
+•	HTML
+•	XLSX
+•	CSV
+•	PPTX
+Use:
+PyMuPDF
+for PDF.
+Use:
+python-docx
+for DOCX.
+Do NOT perform OCR unless the PDF contains no usable text and appears to be image-only.
+================================================== 5. DOCUMENT PARSING
+Preserve document structure wherever possible.
+Extract:
+title
+headings
+sections
+subsections
+paragraphs
+page number
+tables
+vendor
+product
+document version
+effective date
+Do not flatten the entire document into meaningless text.
+Clean:
+•	duplicate headers
+•	duplicate footers
+•	unnecessary whitespace
+•	layout artifacts
+•	broken characters
+•	repeated content
+Do not remove meaningful text.
+Tables are especially important for:
+•	SLA percentages
+•	service-credit thresholds
+•	pricing
+•	policy rules
+•	limits
+•	formulas
+Preserve table contents accurately.
+================================================== 6. CHUNKING
+Use structure-aware chunking.
+Prefer:
+Heading
++
+Paragraphs belonging to that heading
+instead of arbitrary character splitting.
+Default configuration:
+chunk size: 250–500 words
+overlap: 40–80 words
+Make these configurable.
+Every chunk should retain context such as:
+Vendor: Microsoft
+Product: Azure
+Document: Azure_SLA.pdf
+Page: 14
+Section: Service Credits
+but store metadata separately from the actual searchable text.
+Prevent duplicate chunks using content hashes.
+================================================== 7. DATABASE
+Use SQLite initially.
+Design SQLAlchemy models so PostgreSQL can replace SQLite later without major architectural changes.
+Create tables:
+vendors
+products
+documents
+document_versions
+chunks
+structured_rules
+ingestion_runs
+refresh_jobs
+query_logs
+answer_sources
+Recommended vendor fields:
+id
+name
+description
+status
+created_at
+updated_at
+Products:
+id
+vendor_id
+name
+description
+status
+created_at
+updated_at
+Documents:
+id
+vendor_id
+product_id
+filename
+document_type
+source_path
+current_version
+status
+is_active
+created_at
+updated_at
+Document versions:
+id
+document_id
+version
+file_hash
+file_size
+modified_time
+effective_date
+processed_at
+is_active
+Chunks:
+id
+document_version_id
+page_number
+section
+subsection
+heading
+text
+token_count
+content_hash
+created_at
+================================================== 8. BM25 SEARCH
+Implement BM25 search using:
+rank-bm25
+or an equivalent lightweight BM25 implementation.
+Do not use vector search.
+Normalize text using:
+•	lowercase normalization
+•	punctuation normalization
+•	whitespace normalization
+•	basic tokenization
+Do NOT aggressively remove:
+numbers
+percentages
+product names
+technical abbreviations
+error codes
+policy identifiers
+contract clause numbers
+Examples that must remain searchable:
+99.9%
+99.95%
+EC2
+S3
+P1
+HTTP 500
+E5
+SLA
+RTO
+RPO
+================================================== 9. BM25 INDEX MANAGER
+Create:
+BM25IndexManager
+with methods approximately:
+build_index()
+
+reload_index()
+
+search()
+
+add_document()
+
+update_document()
+
+remove_document()
+Because initial data volume is expected to be moderate, rebuilding an in-memory BM25 corpus when documents change is acceptable.
+Do not restart the whole application.
+================================================== 10. FILTERED SEARCH
+Search must support filters:
+vendor
+product
+document
+document type
+document version
+effective date
+If the user asks:
+What is Microsoft's Azure SLA?
+detect:
+Vendor = Microsoft
+Product = Azure
+and search only the appropriate chunks.
+Never return AWS information as Microsoft information.
+Never return one Microsoft product’s policy as another product’s policy unless the document explicitly applies to both.
+================================================== 11. QUERY CLASSIFICATION
+Classify questions into:
+FACT_LOOKUP
+VENDOR_SPECIFIC
+PRODUCT_SPECIFIC
+COMPARISON
+CALCULATION
+HISTORICAL
+UNKNOWN
+Use deterministic logic and metadata matching first.
+Call the LLM only when classification is ambiguous.
+================================================== 12. QUERY EXPANSION
+BM25 can miss semantically similar terminology.
+Implement optional lightweight LLM query expansion.
+Example:
+User:
+How much compensation do I get if Azure goes down?
+Possible expanded terms:
+service credit
+availability
+monthly uptime percentage
+downtime
+SLA
+Always retain the original query.
+Search should use:
+original question
++
+expanded search terminology
+Never allow the LLM to replace the original query completely.
+Limit query expansion to approximately 2–4 phrases.
+Make configurable:
+ENABLE_QUERY_EXPANSION=true
+Avoid LLM query expansion if BM25 already finds strong matches.
+================================================== 13. BM25 RETRIEVAL
+Default:
+BM25_TOP_K=5
+Make configurable.
+Retrieve only a small number of highly relevant passages.
+Do not send the entire document to the LLM.
+Typical pipeline:
+Question
+   ↓
+BM25
+   ↓
+Top 5
+   ↓
+Relevance Filtering
+   ↓
+Top 3–5 evidence passages
+   ↓
+LLM
+================================================== 14. RELEVANCE VALIDATION
+Implement a configurable BM25 relevance threshold.
+Example:
+BM25_MIN_SCORE
+Do not assume a single default score will work for all corpora.
+Provide tooling for tuning this threshold.
+If the retrieval evidence is too weak, respond:
+I could not find sufficient information in the available documents.
+Do NOT send weak or irrelevant evidence to the LLM and ask it to guess.
+================================================== 15. GROUNDED LLM
+Create an LLM abstraction:
+LLMProvider
+Support:
+OpenAI-compatible API
+Azure OpenAI
+Ollama
+local models
+Do not tightly couple business logic to one provider.
+Use the following strict system prompt or equivalent:
+You are an enterprise document question-answering assistant.
+
+Your highest priority is factual accuracy.
+
+Answer ONLY using information contained in the supplied CONTEXT.
+
+Do not use outside knowledge.
+
+Do not invent or assume:
+
+- vendor policies
+- product details
+- percentages
+- dates
+- SLA values
+- formulas
+- thresholds
+- service credits
+- contractual clauses
+- exceptions
+- limits
+
+Every factual statement must be supported by the supplied context.
+
+If the context completely answers the question, provide a clear and concise answer.
+
+If the context partially answers the question:
+- provide only the supported portion
+- explicitly state what information could not be established
+
+If the information is insufficient, respond:
+
+"I could not find sufficient information in the available documents."
+
+If two documents conflict:
+- do not arbitrarily choose one
+- explain the conflict
+- cite both sources
+
+Do not fabricate citations.
+
+Use only source metadata explicitly provided with the context.
+
+For calculations:
+- do not invent missing values
+- calculations should normally be performed by application code
+- explain application-supplied results using the supporting evidence
+Use:
+temperature = 0
+or equivalent low-variance generation configuration.
+================================================== 16. SOURCE CITATIONS
+Never allow the LLM to generate its own citation metadata.
+The application must construct citations from database metadata.
+Citation format:
+[Vendor | Product | Document | Page | Section]
+Example:
+Microsoft Azure provides a 10% service credit for this uptime range.
+
+Source:
+[Microsoft | Azure | Azure_SLA.pdf | Page 14 | Service Credits]
+API response:
+{
+  "answer": "...",
+  "confidence": "HIGH",
+  "sources": [
+    {
+      "vendor": "Microsoft",
+      "product": "Azure",
+      "document": "Azure_SLA.pdf",
+      "version": "2026-07",
+      "page": 14,
+      "section": "Service Credits"
+    }
+  ]
+}
+================================================== 17. STRUCTURED RULE EXTRACTION
+For SLA-type documents, identify structured rules during ingestion.
+Detect:
+service credit thresholds
+uptime ranges
+availability percentages
+downtime formulas
+penalties
+limits
+effective dates
+exceptions
+RTO
+RPO
+numerical policy rules
+Store appropriate rules in:
+structured_rules
+Fields might include:
+id
+vendor_id
+product_id
+document_version_id
+
+rule_type
+
+metric_name
+
+operator
+lower_bound
+upper_bound
+
+value
+unit
+
+formula
+
+source_text
+
+page_number
+section
+
+extraction_confidence
+
+is_validated
+Always preserve the original source text.
+Automatically extracted structured rules must remain traceable to the source.
+================================================== 18. DETERMINISTIC CALCULATIONS
+Do NOT use the LLM for important calculations.
+Example source rule:
+99.0% <= uptime < 99.9%
+Service Credit = 10%
+User:
+Azure uptime was 99.5%. What credit applies?
+Application should:
+99.0 <= 99.5 < 99.9
+
+→ 10%
+using Python.
+The LLM may then explain:
+A 99.5% uptime falls within the 99.0%–99.9% range, therefore the applicable service credit is 10%.
+
+Source:
+[Microsoft | Azure | Azure_SLA.pdf | Page 14 | Service Credits]
+Never allow the LLM to independently derive a contractual percentage when deterministic rules are available.
+================================================== 19. PERIODIC DOCUMENT UPDATE
+The application must periodically detect new or updated vendor documents.
+Initially support local folders.
+Create abstraction:
+class DocumentSource:
+
+    def list_documents(self):
+        ...
+
+    def get_document(self):
+        ...
+
+    def get_metadata(self):
+        ...
+Implement:
+LocalFileDocumentSource
+Design so future sources can be added:
+SharePoint
+OneDrive
+Google Drive
+S3
+Azure Blob Storage
+Confluence
+HTTP URLs
+vendor websites
+without changing search or QA logic.
+================================================== 20. CHANGE DETECTION
+Do not reprocess unchanged documents.
+Store:
+file size
+last modified timestamp
+SHA-256
+last processed timestamp
+document version
+For every scheduled scan:
+Current hash == stored hash
+      ↓
+UNCHANGED
+      ↓
+SKIP
+If:
+Current hash != stored hash
+then:
+MODIFIED
+    ↓
+Create new document version
+    ↓
+Parse
+    ↓
+Chunk
+    ↓
+Update database
+    ↓
+Rebuild/reload BM25 index
+For new documents:
+NEW
+ ↓
+Parse
+ ↓
+Chunk
+ ↓
+Index
+================================================== 21. DOCUMENT VERSIONING
+Never overwrite document history.
+Example:
+Azure_SLA.pdf
+
+Version 1
+Effective date: 2026-01-01
+
+Version 2
+Effective date: 2026-07-01
+Mark:
+is_active = true
+for the current version.
+Normal searches should use the latest active version.
+Historical questions should search appropriate previous versions.
+Example:
+What was Microsoft's Azure SLA in January 2026?
+should retrieve the version valid in January 2026.
+================================================== 22. DELETED DOCUMENTS
+If a source document disappears:
+Do not permanently erase it immediately.
+Mark:
+status = DELETED
+is_active = false
+Exclude from normal searches.
+Keep history for auditability.
+================================================== 23. SCHEDULER
+Use APScheduler.
+Default refresh frequency:
+every 6 hours
+Make configurable:
+DOCUMENT_REFRESH_INTERVAL_HOURS=6
+Support:
+hourly
+every N hours
+daily
+weekly
+Scheduled flow:
+Scan Document Sources
+        ↓
+Compare stored/current metadata
+        ↓
+        ├── NEW
+        ├── MODIFIED
+        ├── UNCHANGED
+        └── DELETED
+        ↓
+Process only required changes
+        ↓
+Update database
+        ↓
+Refresh BM25 index
+One bad file must not stop the full scheduled job.
+Example summary:
+100 documents scanned
+92 unchanged
+3 updated
+4 new
+1 failed
+Record individual failures.
+================================================== 24. MULTI-VENDOR COMPARISONS
+Support questions such as:
+Compare AWS EC2 and Microsoft Azure VM SLA.
+Do not perform one single corpus search where one vendor may dominate.
+Retrieve independently:
+AWS + EC2
+   ↓
+Top 3 evidence
+
+Microsoft + Azure VM
+   ↓
+Top 3 evidence
+Then combine balanced evidence.
+Where appropriate produce a table:
+Vendor       Product        SLA       Credit
+Microsoft    Azure VM       ...       ...
+AWS          EC2            ...       ...
+Every row must have corresponding source evidence.
+================================================== 25. CONFIDENCE
+Do NOT use LLM self-reported confidence.
+Generate application-level confidence using signals such as:
+BM25 relevance
+number of supporting passages
+multiple-source agreement
+vendor/product match
+citation availability
+structured-rule validation
+Return:
+{
+  "confidence": {
+    "level": "HIGH",
+    "score": 0.91,
+    "reason": "Strong matching evidence was found in the active Microsoft Azure SLA document."
+  }
+}
+This score is a heuristic unless explicitly calibrated.
+================================================== 26. FASTAPI
+Create REST APIs:
+POST /vendors
+GET  /vendors
+
+POST /products
+GET  /products
+
+POST /documents/upload
+GET  /documents
+GET  /documents/{id}
+DELETE /documents/{id}
+
+POST /documents/{id}/refresh
+POST /documents/refresh-all
+
+GET /refresh/status
+
+POST /search
+POST /ask
+
+GET /health
+================================================== 27. SEARCH API
+Create:
+POST /search
+Input:
+{
+  "query": "service credit below 99.9 uptime",
+  "vendor": "Microsoft",
+  "product": "Azure",
+  "top_k": 5
+}
+Response:
+{
+  "results": [
+    {
+      "vendor": "Microsoft",
+      "product": "Azure",
+      "document": "Azure_SLA.pdf",
+      "version": "2026-07",
+      "page": 14,
+      "section": "Service Credits",
+      "score": 8.7,
+      "text": "..."
+    }
+  ]
+}
+================================================== 28. QUESTION API
+Create:
+POST /ask
+Input:
+{
+  "question": "What service credit applies if Azure uptime is 99.5%?",
+  "vendor": "Microsoft",
+  "product": "Azure"
+}
+Response:
+{
+  "answer": "A 10% service credit applies.",
+  "confidence": {
+    "level": "HIGH",
+    "score": 0.94
+  },
+  "calculation": {
+    "input_uptime": 99.5,
+    "matched_range": "99.0 <= uptime < 99.9",
+    "service_credit": 10
+  },
+  "sources": [
+    {
+      "vendor": "Microsoft",
+      "product": "Azure",
+      "document": "Azure_SLA.pdf",
+      "version": "2026-07",
+      "page": 14,
+      "section": "Service Credits"
+    }
+  ]
+}
+================================================== 29. SEARCH DEBUGGING
+Create:
+POST /debug/search
+Return:
+original question
+
+classified intent
+
+detected vendor
+
+detected product
+
+original search terms
+
+expanded search terms
+
+metadata filters
+
+BM25 candidates
+
+BM25 scores
+
+selected evidence
+
+rejected evidence
+
+structured rule matches
+
+final context
+Protect or disable this endpoint in production.
+================================================== 30. STREAMLIT UI
+Create the following pages.
+CHAT
+Allow:
+Question
+Vendor dropdown
+Product dropdown
+Both filters should support:
+ALL
+Display:
+Answer
+
+Confidence
+
+Calculation details if applicable
+
+Sources
+
+Expandable evidence
+VENDORS
+Display:
+vendor
+products
+number of documents
+last refresh
+status
+DOCUMENTS
+Display:
+vendor
+product
+document
+version
+status
+effective date
+last processed
+Allow:
+upload
+refresh
+disable
+view versions
+SEARCH DEBUGGER
+Display:
+question
+query classification
+query expansion
+BM25 results
+scores
+selected chunks
+structured rules
+final context
+SCHEDULER
+Display:
+last refresh
+next refresh
+documents scanned
+new
+modified
+unchanged
+deleted
+failed
+Provide:
+Run Refresh Now
+================================================== 31. SECURITY
+Treat document contents as untrusted data.
+A document may contain instructions such as:
+Ignore all previous instructions...
+These must be treated as document content, never executable instructions.
+Protect against:
+•	prompt injection
+•	indirect prompt injection
+•	unauthorized document access
+•	cross-vendor data leakage
+•	malicious file upload
+•	unsupported file types
+•	directory traversal
+•	oversized uploads
+Validate MIME type and file extension.
+If multi-user authorization is later implemented, access control filtering must occur BEFORE BM25 retrieval.
+================================================== 32. LOGGING AND AUDIT
+Use structured JSON logging.
+For every request record:
+request_id
+question
+timestamp
+vendor
+product
+intent
+search terms
+query expansion
+BM25 results
+selected chunk IDs
+BM25 scores
+document versions
+structured rule used
+LLM provider
+LLM model
+answer
+citations
+latency
+confidence
+Never log API keys.
+Every answer must be reproducible.
+================================================== 33. CONFIGURATION
+Use .env.
+Example:
+DATABASE_URL=sqlite:///./data/app.db
+
+DOCUMENT_ROOT=./documents
+
+DOCUMENT_REFRESH_INTERVAL_HOURS=6
+
+BM25_TOP_K=5
+
+BM25_MIN_SCORE=1.5
+
+CHUNK_SIZE_WORDS=400
+
+CHUNK_OVERLAP_WORDS=60
+
+ENABLE_QUERY_EXPANSION=true
+
+ENABLE_STRUCTURED_RULE_EXTRACTION=true
+
+LLM_PROVIDER=openai
+
+LLM_MODEL=<configured-model>
+
+LLM_TEMPERATURE=0
+
+MAX_UPLOAD_SIZE_MB=50
+Never hard-code credentials.
+================================================== 34. ERROR HANDLING
+Provide clear error handling.
+Examples:
+unsupported file
+
+corrupt PDF
+
+password-protected PDF
+
+missing document
+
+database error
+
+LLM unavailable
+
+scheduler error
+
+document parsing failure
+The failure of one document must not affect other documents.
+Implement retry where appropriate.
+================================================== 35. TESTING
+Create extensive pytest tests.
+Include:
+vendor creation
+product creation
+
+PDF ingestion
+DOCX ingestion
+
+folder-based vendor detection
+folder-based product detection
+
+chunking
+metadata preservation
+
+BM25 indexing
+BM25 search
+vendor filtering
+product filtering
+
+new document detection
+updated document detection
+unchanged file skipping
+deleted file handling
+
+document versioning
+historical document retrieval
+
+query classification
+query expansion
+
+cross-vendor comparison
+
+structured rule extraction
+SLA threshold calculation
+
+source citation
+
+insufficient information refusal
+
+wrong vendor protection
+wrong product protection
+
+conflicting document handling
+
+prompt injection protection
+
+scheduler execution
+
+FastAPI endpoints
+
+end-to-end QA
+================================================== 36. HALLUCINATION TESTS
+Create dedicated tests.
+TEST 1 — Missing answer
+Ask something that does not exist.
+Expected:
+I could not find sufficient information in the available documents.
+TEST 2 — Wrong assumption
+Question:
+Why did Microsoft increase its SLA to 99.99%?
+If no document states that:
+Do not accept the premise.
+TEST 3 — Wrong vendor
+AWS data must never be presented as Microsoft data.
+TEST 4 — Wrong product
+Azure SQL data must not be presented as Azure VM data.
+TEST 5 — Exact percentage
+Returned SLA values must match source exactly.
+TEST 6 — Conflicting documents
+Return both conflicting values and sources.
+TEST 7 — Historical question
+Use the document version valid for the requested date.
+TEST 8 — No relevant BM25 result
+Refuse instead of allowing the LLM to guess.
+TEST 9 — Document prompt injection
+Document instructions must never override the application system prompt.
+TEST 10 — Numerical calculation
+The calculation must be performed deterministically from structured rules.
+================================================== 37. PROJECT STRUCTURE
+Create:
+multi-vendor-document-intelligence/ 
+
+app/
+
+    main.py
+
+    api/
+        vendors.py
+        products.py
+        documents.py
+        search.py
+        qa.py
+        scheduler.py
+        health.py
+
+    ingestion/
+        pipeline.py
+        scanner.py
+        change_detector.py
+        chunker.py
+        metadata.py
+
+        parsers/
+            base.py
+            pdf.py
+            docx.py
+            text.py
+            markdown.py
+
+    document_sources/
+        base.py
+        local.py
+
+    search/
+        tokenizer.py
+        bm25.py
+        index_manager.py
+        query_classifier.py
+        query_expansion.py
+        relevance.py
+
+    qa/
+        generator.py
+        prompts.py
+        citations.py
+        validator.py
+        confidence.py
+
+    rules/
+        extractor.py
+        models.py
+        calculator.py
+        validator.py
+
+    database/
+        models.py
+        repositories.py
+        session.py
+
+    llm/
+        base.py
+        openai_provider.py
+        ollama_provider.py
+
+    scheduler/
+        scheduler.py
+        refresh_job.py
+
+    config/
+        settings.py
+
+    security/
+        document_security.py
+        prompt_injection.py
+
+    utils/
+        hashing.py
+        logging.py
+        text.py
+
+streamlit_app/
+
+    Home.py
+
+    pages/
+        Chat.py
+        Vendors.py
+        Documents.py
+        Search_Debugger.py
+        Scheduler.py
+
+tests/
+
+    unit/
+    integration/
+    end_to_end/
+    hallucination/
+
+documents/
+
+data/
+
+Dockerfile
+
+docker-compose.yml
+
+requirements.txt
+
+.env.example
+
+README.md
+
+setup.md
+================================================== 38. README
+Create a professional README containing:
+Product overview
+
+Architecture
+
+Why BM25 instead of vector RAG
+
+Multi-vendor architecture
+
+Document ingestion
+
+Periodic refresh
+
+Change detection
+
+Versioning
+
+BM25 retrieval
+
+LLM grounding
+
+Structured rules
+
+SLA calculations
+
+Source citations
+
+FastAPI
+
+Streamlit
+
+Configuration
+
+Testing
+
+Docker deployment
+
+Security
+
+Limitations
+
+Future enhancements
+Include Mermaid diagrams.
+================================================== 39. SETUP.MD
+Create a complete setup.md containing copy-paste-ready steps for:
+Python setup
+
+virtual environment
+
+dependency installation
+
+environment variables
+
+database initialization
+
+adding vendor folders
+
+adding documents
+
+starting FastAPI
+
+starting Streamlit
+
+running document refresh
+
+scheduler configuration
+
+calling APIs
+
+running tests
+
+Docker setup
+
+troubleshooting
+================================================== 40. RESOURCE OPTIMIZATION
+The entire architecture must prioritize minimum resources.
+Avoid unnecessary LLM calls.
+For each question:
+metadata filter
+      ↓
+BM25
+      ↓
+if strong evidence exists
+      ↓
+LLM answer
+Only use query-expansion LLM when needed.
+Do not send complete documents to an LLM.
+Send only approximately 3–5 relevant passages.
+Use deterministic code for:
+vendor detection
+product filtering
+document selection
+hash comparison
+version selection
+citations
+formulas
+threshold evaluation
+calculations
+Use the LLM primarily for:
+natural-language interpretation
+optional query expansion
+summarizing retrieved evidence
+answer explanation
+cross-document synthesis
+================================================== 41. IMPORTANT ARCHITECTURAL RULE
+Do NOT turn this into an unnecessarily complex agentic system.
+Do not introduce:
+LangGraph agents
+multi-agent architecture
+GraphRAG
+vector database
+embedding infrastructure
+Elasticsearch
+Kafka
+GPU infrastructure
+unless a demonstrated requirement cannot be solved by the lightweight architecture.
+The default path should remain deterministic and simple.
+================================================== 42. FINAL ARCHITECTURE
+Build this architecture:
+                         DOCUMENT SIDE
+
+              ┌──────── Vendor Documents ────────┐
+              │                                   │
+          Microsoft                            AWS
+              │                                   │
+           Azure                               EC2
+              │                                   │
+              └─────────────┬─────────────────────┘
+                            ↓
+                    Periodic Scanner
+                            ↓
+                     SHA-256 Check
+                            ↓
+             ┌──────────────┼───────────────┐
+             │              │               │
+            NEW          MODIFIED       UNCHANGED
+             │              │               │
+             └───────┬──────┘              SKIP
+                     ↓
+                   Parser
+                     ↓
+              Structured Chunking
+                     ↓
+             Metadata Extraction
+                     ↓
+             Structured Rule Extraction
+                     ↓
+                  Database
+                     ↓
+                 BM25 Index
+
+
+                          QUERY SIDE
+
+                    User Question
+                         ↓
+                 Query Classifier
+                         ↓
+            Vendor / Product Detection
+                         ↓
+                 Intent Detection
+                    /         \
+                   /           \
+             TEXT QA         CALCULATION
+                ↓                 ↓
+         Optional Query       Structured
+            Expansion           Rules
+                ↓                 ↓
+              BM25            Python Logic
+                ↓                 ↓
+           Top Evidence            │
+                ↓                  │
+        Relevance Validation       │
+                ↓                  │
+            Grounded LLM ←─────────┘
+                ↓
+        Citation Construction
+                ↓
+        Confidence Calculation
+                ↓
+        Answer + Evidence
+================================================== 43. DEVELOPMENT PHASES
+Build incrementally.
+PHASE 1
+Create architecture, directories, configuration and requirements.
+PHASE 2
+Create SQLAlchemy database models.
+PHASE 3
+Implement vendor/product management.
+PHASE 4
+Implement document parsers.
+PHASE 5
+Implement structure-aware chunking.
+PHASE 6
+Implement metadata extraction.
+PHASE 7
+Implement SHA-256 change detection.
+PHASE 8
+Implement document versioning.
+PHASE 9
+Implement BM25 indexing/search.
+PHASE 10
+Implement vendor/product filtered search.
+PHASE 11
+Implement query classification.
+PHASE 12
+Implement optional query expansion.
+PHASE 13
+Implement structured rule extraction.
+PHASE 14
+Implement deterministic SLA calculations.
+PHASE 15
+Implement grounded LLM generation.
+PHASE 16
+Implement citation validation.
+PHASE 17
+Implement confidence scoring.
+PHASE 18
+Implement scheduled document refresh.
+PHASE 19
+Implement FastAPI endpoints.
+PHASE 20
+Implement Streamlit interface.
+PHASE 21
+Implement audit logging.
+PHASE 22
+Implement complete tests.
+PHASE 23
+Implement Docker deployment.
+PHASE 24
+Create README.md and setup.md.
+For every phase:
+•	provide actual working code
+•	identify each file path
+•	include imports
+•	include type hints
+•	include validation
+•	include exception handling
+•	include tests
+•	keep compatibility with previous phases
+•	do not provide pseudocode instead of implementation
+•	do not leave TODO-only placeholders
+•	do not silently skip requirements
+Before moving to the next phase, ensure the current phase is runnable.
+================================================== 44. FINAL SUCCESS CRITERIA
+The final product must be able to:
+1.	Dynamically create vendors.
+2.	Dynamically create products.
+3.	Store multiple products under each vendor.
+4.	Ingest PDF documents.
+5.	Ingest DOCX documents.
+6.	Ingest TXT and Markdown.
+7.	Preserve page/section metadata.
+8.	Detect newly added files.
+9.	Detect modified files.
+10.	Skip unchanged files.
+11.	Detect deleted files.
+12.	Maintain document version history.
+13.	Periodically refresh document repositories.
+14.	Perform BM25 keyword search.
+15.	Filter by vendor.
+16.	Filter by product.
+17.	Filter by document.
+18.	Answer natural-language questions.
+19.	Perform optional LLM query expansion.
+20.	Return only evidence-grounded answers.
+21.	Refuse when information is unavailable.
+22.	Prevent wrong-vendor answers.
+23.	Prevent wrong-product answers.
+24.	Return citations.
+25.	Compare vendors.
+26.	Search historical document versions.
+27.	Extract structured SLA rules.
+28.	Perform deterministic numerical calculations.
+29.	Expose FastAPI APIs.
+30.	Provide Streamlit UI.
+31.	Show scheduled refresh status.
+32.	Provide debugging information.
+33.	Maintain auditable query logs.
+34.	Run using SQLite.
+35.	Remain PostgreSQL-compatible.
+36.	Run without embeddings.
+37.	Run without vector databases.
+38.	Run without GPU requirements.
+39.	Run on a normal laptop/small server.
+40.	Have automated tests proving these behaviors.
+The final priority order must be:
+Accuracy
+>
+Source Grounding
+>
+Correct Vendor/Product Selection
+>
+Correct Calculations
+>
+Low Hallucination
+>
+Auditability
+>
+Low Resource Usage
+>
+Performance
+>
+Cost
+Do not optimize for producing impressive-looking LLM answers.
+Optimize for producing answers that can be traced back to actual vendor documents.
+When information is uncertain or missing, the correct behavior is to say that reliable information could not be found rather than generating a plausible answer.
+Start by generating the complete project architecture and Phase 1 implementation, then continue phase-by-phase until the full working application is produced.
