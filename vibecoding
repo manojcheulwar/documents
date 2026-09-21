@@ -1,0 +1,61 @@
+# 15 Claude Code Vibe Coding Prompts
+
+Some text at the left edge of the image is cropped, so I've filled those gaps from context.
+
+**01. Write a Full PRD** (Goal: Clarity)
+Act as a product manager. Write a complete PRD for [YOUR APP IDEA]. Include: problem statement, users, features, user flow, success metrics, and roadmap.
+
+**02. Create Your CLAUDE.md** (Goal: Consistency)
+Generate a CLAUDE.md file for this project with: tech stack, code style guide, project structure, commands, and best practices.
+
+**03. Ultra Plan Mode** (Goal: Direction)
+Break down the entire project into phases and tasks. Create a detailed roadmap from MVP to production with clear milestones and deliverables.
+
+**04. Spec-Driven Development** (Goal: Spec First)
+Create a detailed technical spec for the first core feature. Include: APIs, data models, UI/UX, edge cases, and validation rules.
+
+**05. Full UI & UX Design Brief** (Goal: Great UX)
+Design a beautiful, modern UI/UX for [FEATURE/APP]. Include: layout, components, colors, typography, user interactions, and responsive behavior.
+
+**06. Implementation Plan** (Goal: Execution)
+Turn the specs into a step-by-step implementation plan. List all components, APIs, pages, and tasks in the right order.
+
+**07. Wire Up an MCP Server** (Goal: Integration)
+Set up an MCP server for this project with: tools & resources, prompts, secure authentication, and error handling.
+
+**08. Connect Your Database** (Goal: Data Ready)
+Design the database schema and connect it. Include: models, relations, indexes, and seed data. Write the connection and config code.
+
+**09. Find Security Gaps** (Goal: Security)
+Review the project for security issues. Check auth, data validation, rate limiting, secrets, input sanitization, and dependencies.
+
+**10. Debug an Error** (Goal: Stability)
+Here's the error: [PASTE ERROR]. Analyze the issue, find the root cause, and fix it. Explain what was wrong.
+
+**11. E2E Test Your Application** (Goal: Reliability)
+Write end-to-end tests for the critical user flows. Use best practices, mock data where needed, and cover edge cases.
+
+**12. Clean Up Dead Code** (Goal: Clean Code)
+Find and remove all unused code, files, imports, and dependencies. Refactor for readability and maintainability.
+
+**13. Write Clean Git Commits** (Goal: History)
+Review the changes and write meaningful, conventional commits. Group related changes and write clear messages.
+
+**14. Hooks as Guardrails** (Goal: Quality)
+Add smart pre-commit hooks for linting, testing, type-checking, and security scans to keep the codebase safe.
+
+**15. Turn a Task Into a Skill** (Goal: Know-How)
+Explain how to build [FEATURE] in detail. Break it down, teach the concepts, and give exercises to master it.
+
+---
+
+## Workflow (bottom of image)
+1. **Plan**: define and follow the plan
+2. **Build**: (label cropped)
+3. **Improve**: test, fix, and make it better
+4. **Scale**: optimize and prepare to grow
+5. **Ship**: deploy and deliver to users
+
+**Vibe Coding Mantra:** "Great prompts lead to great code. Keep building. Keep shipping."
+
+*Source: @TheNitishDev*
