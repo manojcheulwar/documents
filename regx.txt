@@ -1,1 +1,7 @@
 (Statement|createStatement)\s*\(\s*\)\s*\.\s*(execute|executeQuery|executeUpdate)\s*\(\s*[^)]*\+
+
+1. Iam sample app ticket 09 completed
+2. Setup Mac project in local and to deply and run it in local - able hit the api and see the response
+3. Added helm package for deployment 
+4. Added gitlab pipeline for the build and deployment of Mac project. 
+5. Created the devpod file with tomcat integrationed
